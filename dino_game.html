@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Khủng Long Chạy Nhảy - Dino Runner</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      padding: 16px;
+    }
+
+    .game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 900px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      border: 3px solid rgba(255, 255, 255, 0.15);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: pointer;
+    }
+
+    .hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font-weight: 700;
+      font-size: 16px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+      color: #fff;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 6px 14px;
+      border-radius: 20px;
+      backdrop-filter: blur(4px);
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 13px;
+      background: #f59e0b;
+      color: #111;
+      font-weight: 800;
+    }
+
+    .scene-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+      font-size: 13px;
+      padding: 2px 10px;
+      border-radius: 12px;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay h1 {
+      font-size: 32px;
+      margin-bottom: 10px;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .overlay p {
+      font-size: 15px;
+      opacity: 0.92;
+      margin-bottom: 20px;
+      max-width: 460px;
+      line-height: 1.5;
+    }
+
+    .btn {
+      padding: 12px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      border-radius: 30px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.55);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .controls-hint {
+      margin-top: 14px;
+      color: #cbd5e1;
+      font-size: 14px;
+      text-align: center;
+    }
+
+    .controls-hint kbd {
+      background: #334155;
+      color: #f8fafc;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      font-family: inherit;
+      font-weight: 600;
+    }
+
+    @media (max-width: 600px) {
+      .hud {
+        font-size: 13px;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+      }
+      .hud-group {
+        padding: 4px 10px;
+        gap: 8px;
+      }
+      .overlay h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <canvas id="gameCanvas" width="900" height="360"></canvas>
+
+    <div class="hud">
+      <div class="hud-group">
+        <span>Điểm: <span id="scoreDisplay">0</span></span>
+        <span>Kỷ lục: <span id="highScoreDisplay">0</span></span>
+      </div>
+      <div class="hud-group">
+        <span class="scene-badge" id="sceneDisplay">☀️ Ban ngày</span>
+        <span class="badge" id="speedDisplay">Tốc độ x1</span>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <h1>🦖 Khủng Long Chạy Nhảy</h1>
+      <p>
+        Nhảy qua chướng ngại vật để ghi điểm.<br />
+        Mỗi <strong>50 điểm</strong> tốc độ tăng <strong>+x1</strong>.<br />
+        Mỗi <strong>200 điểm</strong> sẽ chuyển cảnh (Ngày → Hoàng hôn → Đêm → Bình minh).
+      </p>
+      <button class="btn" id="startBtn">Bắt đầu chơi</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <h1>💥 Trò chơi kết thúc!</h1>
+      <p id="finalScoreText">Điểm của bạn: 0</p>
+      <button class="btn" id="restartBtn">Chơi lại</button>
+    </div>
+  </div>
+
+  <div class="controls-hint">
+    Nhấn <kbd>Space</kbd>, <kbd>↑</kbd> hoặc <strong>Chạm / Click</strong> vào màn hình để nhảy.
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const highScoreDisplay = document.getElementById('highScoreDisplay');
+    const speedDisplay = document.getElementById('speedDisplay');
+    const sceneDisplay = document.getElementById('sceneDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const finalScoreText = document.getElementById('finalScoreText');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    // Web Audio API cho hiệu ứng âm thanh đơn giản
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playSound(type) {
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'jump') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'score') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587, now);
+          osc.frequency.setValueAtTime(784, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } else if (type === 'scene') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554, now + 0.08);
+          osc.frequency.setValueAtTime(659, now + 0.16);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        } else if (type === 'gameover') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(60, now + 0.35);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+      } catch (e) {}
+    }
+
+    // Các bối cảnh chuyển đổi mỗi 200 điểm
+    const scenes = [
+      {
+        name: '☀️ Ban ngày',
+        skyTop: [135, 206, 250],
+        skyBottom: [224, 247, 250],
+        groundTop: [101, 163, 13],
+        groundBody: [180, 130, 70],
+        hill: [132, 185, 110],
+        celestialColor: [255, 223, 70],
+        isNight: false
+      },
+      {
+        name: '🌅 Hoàng hôn',
+        skyTop: [255, 126, 95],
+        skyBottom: [254, 180, 123],
+        groundTop: [180, 83, 9],
+        groundBody: [120, 53, 15],
+        hill: [154, 52, 18],
+        celestialColor: [255, 165, 0],
+        isNight: false
+      },
+      {
+        name: '🌙 Ban đêm',
+        skyTop: [15, 23, 42],
+        skyBottom: [30, 41, 59],
+        groundTop: [30, 64, 58],
+        groundBody: [30, 41, 59],
+        hill: [25, 38, 56],
+        celestialColor: [241, 245, 249],
+        isNight: true
+      },
+      {
+        name: '🌄 Bình minh',
+        skyTop: [99, 102, 241],
+        skyBottom: [251, 207, 232],
+        groundTop: [22, 163, 74],
+        groundBody: [124, 90, 60],
+        hill: [79, 120, 115],
+        celestialColor: [253, 224, 71],
+        isNight: false
+      }
+    ];
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function lerpColor(c1, c2, t) {
+      const r = Math.round(lerp(c1[0], c2[0], t));
+      const g = Math.round(lerp(c1[1], c2[1], t));
+      const b = Math.round(lerp(c1[2], c2[2], t));
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    // Trạng thái game
+    const GROUND_Y = 290;
+    const BASE_SPEED = 6.0;
+    let gameRunning = false;
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem('dinoHighScore') || '0', 10);
+    highScoreDisplay.textContent = highScore;
+
+    let speedMultiplier = 1;
+    let currentSceneIndex = 0;
+    let prevSceneIndex = 0;
+    let sceneTransition = 1; // 0 -> 1
+
+    let obstacles = [];
+    let clouds = [];
+    let stars = [];
+    let spawnTimer = 0;
+    let lastTime = 0;
+    let animationId = null;
+    let groundOffset = 0;
+
+    // Tạo ngôi sao cho ban đêm
+    for (let i = 0; i < 45; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * (GROUND_Y - 80),
+        size: Math.random() * 2 + 1,
+        twinkle: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Khởi tạo mây
+    function initClouds() {
+      clouds = [];
+      for (let i = 0; i < 5; i++) {
+        clouds.push({
+          x: Math.random() * canvas.width,
+          y: 40 + Math.random() * 90,
+          w: 60 + Math.random() * 40,
+          speed: 0.4 + Math.random() * 0.4
+        });
+      }
+    }
+
+    // Đối tượng Khủng long
+    const dino = {
+      x: 90,
+      y: GROUND_Y - 52,
+      w: 44,
+      h: 52,
+      vy: 0,
+      gravity: 0.65,
+      jumpPower: -13.2,
+      onGround: true,
+      legFrame: 0,
+      reset() {
+        this.y = GROUND_Y - this.h;
+        this.vy = 0;
+        this.onGround = true;
+        this.legFrame = 0;
+      },
+      jump() {
+        if (this.onGround && gameRunning) {
+          this.vy = this.jumpPower;
+          this.onGround = false;
+          playSound('jump');
+        }
+      },
+      update(dt) {
+        this.vy += this.gravity * dt;
+        this.y += this.vy * dt;
+        if (this.y >= GROUND_Y - this.h) {
+          this.y = GROUND_Y - this.h;
+          this.vy = 0;
+          this.onGround = true;
+        }
+        if (this.onGround) {
+          this.legFrame += 0.25 * dt * (1 + (speedMultiplier - 1) * 0.25);
+        }
+      },
+      draw() {
+        ctx.save();
+        const x = this.x;
+        const y = this.y;
+
+        // Thân khủng long
+        ctx.fillStyle = scenes[currentSceneIndex].isNight ? '#4ade80' : '#15803d';
+        // Đuôi
+        ctx.beginPath();
+        ctx.moveTo(x + 4, y + 24);
+        ctx.lineTo(x - 14, y + 14);
+        ctx.lineTo(x - 10, y + 32);
+        ctx.closePath();
+        ctx.fill();
+
+        // Thân chính
+        ctx.fillRect(x + 2, y + 18, 28, 24);
+        // Cổ & Đầu
+        ctx.fillRect(x + 18, y + 2, 24, 22);
+        ctx.fillRect(x + 34, y + 6, 10, 10);
+
+        // Bụng sáng màu
+        ctx.fillStyle = scenes[currentSceneIndex].isNight ? '#bbf7d0' : '#86efac';
+        ctx.fillRect(x + 10, y + 24, 14, 14);
+
+        // Mắt
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(x + 32, y + 7, 5, 5);
+        ctx.fillStyle = '#111';
+        ctx.fillRect(x + 34, y + 8, 3, 3);
+
+        // Tay nhỏ
+        ctx.fillStyle = scenes[currentSceneIndex].isNight ? '#22c55e' : '#166534';
+        ctx.fillRect(x + 30, y + 25, 8, 4);
+
+        // Chân chạy
+        const step = Math.floor(this.legFrame) % 2;
+        if (!this.onGround) {
+          ctx.fillRect(x + 6, y + 40, 8, 12);
+          ctx.fillRect(x + 20, y + 40, 8, 10);
+        } else if (step === 0) {
+          ctx.fillRect(x + 6, y + 40, 8, 12);
+          ctx.fillRect(x + 20, y + 40, 8, 7);
+        } else {
+          ctx.fillRect(x + 6, y + 40, 8, 7);
+          ctx.fillRect(x + 20, y + 40, 8, 12);
+        }
+
+        ctx.restore();
+      },
+      getHitbox() {
+        return {
+          x: this.x + 8,
+          y: this.y + 8,
+          w: this.w - 14,
+          h: this.h - 10
+        };
+      }
+    };
+
+    function spawnObstacle() {
+      const types = ['cactus_small', 'cactus_tall', 'cactus_double'];
+      const type = types[Math.floor(Math.random() * types.length)];
+      let w = 24, h = 42;
+      if (type === 'cactus_tall') {
+        w = 26;
+        h = 56;
+      } else if (type === 'cactus_double') {
+        w = 42;
+        h = 44;
+      }
+      obstacles.push({
+        x: canvas.width + 20,
+        y: GROUND_Y - h,
+        w,
+        h,
+        type,
+        passed: false
+      });
+    }
+
+    function drawObstacle(obs) {
+      ctx.save();
+      const isNight = scenes[currentSceneIndex].isNight;
+      ctx.fillStyle = isNight ? '#10b981' : '#065f46';
+
+      if (obs.type === 'cactus_double') {
+        // Cây 1
+        ctx.fillRect(obs.x + 4, obs.y + 6, 12, obs.h - 6);
+        ctx.fillRect(obs.x, obs.y + 16, 4, 12);
+        ctx.fillRect(obs.x + 16, obs.y + 12, 4, 12);
+        // Cây 2
+        ctx.fillRect(obs.x + 26, obs.y, 12, obs.h);
+        ctx.fillRect(obs.x + 22, obs.y + 14, 4, 12);
+        ctx.fillRect(obs.x + 38, obs.y + 10, 4, 12);
+      } else {
+        // Thân xương rồng
+        ctx.fillRect(obs.x + 6, obs.y, obs.w - 12, obs.h);
+        // Nhánh trái
+        ctx.fillRect(obs.x, obs.y + 14, 6, 16);
+        ctx.fillRect(obs.x, obs.y + 14, 10, 5);
+        // Nhánh phải
+        ctx.fillRect(obs.x + obs.w - 6, obs.y + 10, 6, 18);
+        ctx.fillRect(obs.x + obs.w - 10, obs.y + 10, 10, 5);
+      }
+      ctx.restore();
+    }
+
+    function drawBackground(dt) {
+      const s1 = scenes[prevSceneIndex];
+      const s2 = scenes[currentSceneIndex];
+      const t = sceneTransition;
+
+      // Bầu trời gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      skyGrad.addColorStop(0, lerpColor(s1.skyTop, s2.skyTop, t));
+      skyGrad.addColorStop(1, lerpColor(s1.skyBottom, s2.skyBottom, t));
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+
+      // Sao khi về đêm
+      if (s2.isNight || s1.isNight) {
+        const starAlpha = s2.isNight ? t : 1 - t;
+        ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * 0.9})`;
+        stars.forEach(star => {
+          star.twinkle += 0.05 * dt;
+          const r = star.size * (0.7 + 0.3 * Math.sin(star.twinkle));
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Mặt trời / Mặt trăng
+      ctx.fillStyle = lerpColor(s1.celestialColor, s2.celestialColor, t);
+      ctx.beginPath();
+      ctx.arc(760, 72, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Mây
+      ctx.fillStyle = s2.isNight ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.78)';
+      clouds.forEach(c => {
+        if (gameRunning) c.x -= c.speed * (1 + (speedMultiplier - 1) * 0.3) * dt;
+        if (c.x + c.w < -20) {
+          c.x = canvas.width + 20;
+          c.y = 40 + Math.random() * 90;
+        }
+        ctx.beginPath();
+        ctx.roundRect(c.x, c.y, c.w, 20, 12);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(c.x + c.w * 0.35, c.y, 14, 0, Math.PI * 2);
+        ctx.arc(c.x + c.w * 0.65, c.y + 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Đồi núi phía xa
+      ctx.fillStyle = lerpColor(s1.hill, s2.hill, t);
+      for (let i = -1; i < 6; i++) {
+        const hx = ((i * 220) - (groundOffset * 0.25) % 220);
+        ctx.beginPath();
+        ctx.moveTo(hx, GROUND_Y);
+        ctx.quadraticCurveTo(hx + 110, GROUND_Y - 75, hx + 220, GROUND_Y);
+        ctx.fill();
+      }
+
+      // Mặt đất
+      ctx.fillStyle = lerpColor(s1.groundBody, s2.groundBody, t);
+      ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+
+      // Lớp cỏ phía trên
+      ctx.fillStyle = lerpColor(s1.groundTop, s2.groundTop, t);
+      ctx.fillRect(0, GROUND_Y, canvas.width, 14);
+
+      // Chi tiết cuộn trên mặt đất
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+      for (let i = 0; i < 20; i++) {
+        const dx = ((i * 60) - (groundOffset % 60));
+        ctx.fillRect(dx, GROUND_Y + 26 + (i % 3) * 14, 18, 4);
+      }
+    }
+
+    function updateHUD() {
+      scoreDisplay.textContent = score;
+      highScoreDisplay.textContent = highScore;
+      speedDisplay.textContent = `Tốc độ x${speedMultiplier}`;
+      sceneDisplay.textContent = scenes[currentSceneIndex].name;
+    }
+
+    function checkCollision(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function startGame() {
+      score = 0;
+      speedMultiplier = 1;
+      currentSceneIndex = 0;
+      prevSceneIndex = 0;
+      sceneTransition = 1;
+      obstacles = [];
+      spawnTimer = 60;
+      groundOffset = 0;
+      dino.reset();
+      initClouds();
+      updateHUD();
+
+      gameRunning = true;
+      startOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+      lastTime = performance.now();
+      if (animationId) cancelAnimationFrame(animationId);
+      loop(lastTime);
+    }
+
+    function endGame() {
+      gameRunning = false;
+      playSound('gameover');
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('dinoHighScore', String(highScore));
+        highScoreDisplay.textContent = highScore;
+      }
+      finalScoreText.textContent = `Điểm của bạn: ${score} | Kỷ lục: ${highScore}`;
+      gameOverOverlay.classList.remove('hidden');
+    }
+
+    function loop(timestamp) {
+      const rawDt = (timestamp - lastTime) / 16.67;
+      lastTime = timestamp;
+      const dt = Math.min(rawDt, 2.5);
+
+      if (sceneTransition < 1) {
+        sceneTransition = Math.min(1, sceneTransition + 0.02 * dt);
+      }
+
+      const currentSpeed = BASE_SPEED * (1 + (speedMultiplier - 1) * 0.25);
+
+      if (gameRunning) {
+        groundOffset += currentSpeed * dt;
+        dino.update(dt);
+
+        // Sinh chướng ngại vật
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnObstacle();
+          const minGap = Math.max(48, 95 - speedMultiplier * 6);
+          spawnTimer = minGap + Math.random() * 45;
+        }
+
+        // Cập nhật chướng ngại vật & tính điểm
+        const dinoBox = dino.getHitbox();
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const obs = obstacles[i];
+          obs.x -= currentSpeed * dt;
+
+          // Tính điểm khi vượt qua chướng ngại vật
+          if (!obs.passed && obs.x + obs.w < dino.x) {
+            obs.passed = true;
+            score += 10;
+
+            // Tăng tốc mỗi 50 điểm (+x1)
+            const newSpeedMult = 1 + Math.floor(score / 50);
+            if (newSpeedMult > speedMultiplier) {
+              speedMultiplier = newSpeedMult;
+              playSound('score');
+            }
+
+            // Chuyển cảnh mỗi 200 điểm
+            const newSceneIdx = Math.floor(score / 200) % scenes.length;
+            if (newSceneIdx !== currentSceneIndex) {
+              prevSceneIndex = currentSceneIndex;
+              currentSceneIndex = newSceneIdx;
+              sceneTransition = 0;
+              playSound('scene');
+            }
+
+            updateHUD();
+          }
+
+          if (checkCollision(dinoBox, obs)) {
+            drawBackground(dt);
+            obstacles.forEach(drawObstacle);
+            dino.draw();
+            endGame();
+            return;
+          }
+
+          if (obs.x + obs.w < -40) {
+            obstacles.splice(i, 1);
+          }
+        }
+      }
+
+      drawBackground(dt);
+      obstacles.forEach(drawObstacle);
+      dino.draw();
+
+      if (gameRunning) {
+        animationId = requestAnimationFrame(loop);
+      }
+    }
+
+    // Điều khiển bàn phím & cảm ứng
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        if (!gameRunning) {
+          startGame();
+        } else {
+          dino.jump();
+        }
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (gameRunning) {
+        dino.jump();
+      }
+    });
+
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+
+    // Vẽ khung hình khởi đầu
+    initClouds();
+    drawBackground(1);
+    dino.draw();
+  </script>
+</body>
+  </html>
